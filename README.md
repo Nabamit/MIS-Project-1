@@ -194,7 +194,96 @@ Every detail sheet has **7 Slicers** arranged in a 2-tier dashboard grid to the 
 
 ---
 
-## 5. Refreshing With Updated Input Files
+## 5. Interactive Macro Buttons (`Page Up`, `Page Down`, `PDF`) — All Detail Sheets Except `Grand Summary`
+
+> **Note on File Format:** Standard `.xlsx` files cannot store VBA macros. To enable these buttons in Excel, save the workbook as an **Excel Macro-Enabled Workbook (`.xlsm`)** via **File → Save As → Excel Macro-Enabled Workbook (`*.xlsm`)** (e.g., `Output/Party_Advance_Report.xlsm`).
+
+### 5.1 Scope & Placement
+- **Included Sheets (4):** `Customer Report`, `Vendor Report`, `Employee Report`, `Retail & Ecommerce`
+- **Excluded Sheet (1):** `Grand Summary` *(fits completely on one screen without scrolling or range-selection export)*
+- **Button Placement & Freeze Panes:** Place the 3 buttons side-by-side in **Tier 1** (right of the `(+ -)` slicer, inside Rows 1–2) and enable **View → Freeze Panes → Freeze Panes** at cell **`A4`** on each of the 4 detail sheets so the KPI bar, PivotTable headers, and all 3 buttons remain pinned at the top while scrolling.
+
+### 5.2 VBA Module (`modNavigationAndPDF`)
+
+Press **`Alt + F11`** → **Insert → Module** → paste the following VBA code, then draw 3 shapes/buttons on each of the 4 detail sheets labeled **`Page Up`**, **`Page Down`**, and **`PDF`** and assign the matching macro (`Right-click → Assign Macro…`):
+
+```vba
+Option Explicit
+
+Public Sub Macro_PageUp()
+    ActiveWindow.LargeScroll Up:=1
+End Sub
+
+Public Sub Macro_PageDown()
+    ActiveWindow.LargeScroll Down:=1
+End Sub
+
+Public Sub Macro_ConvertToPDF()
+    Dim ws As Worksheet
+    Dim defaultRng As Range
+    Dim lastRow As Long
+    Dim selRng As Range
+    Dim savePath As Variant
+    Dim defaultFileName As String
+
+    Set ws = ActiveSheet
+    lastRow = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
+    If lastRow < 3 Then lastRow = 3
+
+    If Selection.Cells.Count > 1 Then
+        Set defaultRng = Selection
+    Else
+        Set defaultRng = ws.Range("A1:H" & lastRow)
+    End If
+
+    On Error Resume Next
+    Set selRng = Application.InputBox( _
+        Prompt:="Select the range to convert to PDF (or click OK for the current report range):", _
+        Title:="Convert to PDF - Select Range", _
+        Default:=defaultRng.Address(External:=False), _
+        Type:=8)
+    On Error GoTo 0
+
+    If selRng Is Nothing Then Exit Sub
+
+    defaultFileName = ws.Name & "_" & Format(Now, "yyyy-mm-dd_hhmm") & ".pdf"
+    If ThisWorkbook.Path <> "" Then
+        defaultFileName = ThisWorkbook.Path & "\" & defaultFileName
+    End If
+
+    savePath = Application.GetSaveAsFilename( _
+        InitialFileName:=defaultFileName, _
+        FileFilter:="PDF Files (*.pdf), *.pdf", _
+        Title:="Save PDF File")
+
+    If VarType(savePath) = vbBoolean Then Exit Sub
+
+    With ws.PageSetup
+        .Orientation = xlLandscape
+        .Zoom = False
+        .FitToPagesWide = 1
+        .FitToPagesTall = 1
+    End With
+
+    selRng.ExportAsFixedFormat _
+        Type:=xlTypePDF, _
+        Filename:=CStr(savePath), _
+        Quality:=xlQualityStandard, _
+        IncludeDocProperties:=True, _
+        IgnorePrintAreas:=True, _
+        OpenAfterPublish:=True
+End Sub
+```
+
+| Button Caption | Assigned Macro | Behavior |
+|---|---|---|
+| **`Page Up`** | `Macro_PageUp` | Scrolls up one full viewport page (`LargeScroll Up:=1`). |
+| **`Page Down`** | `Macro_PageDown` | Scrolls down one full viewport page (`LargeScroll Down:=1`). |
+| **`PDF`** | `Macro_ConvertToPDF` | Opens an interactive **Select Range** prompt (`Type:=8`, pre-filled with the active selection or `A1:H<lastRow>`), then opens the **Save As PDF** dialog to download/export only the chosen range as a 1-page Landscape PDF. |
+
+---
+
+## 6. Refreshing With Updated Input Files
 
 1. Replace `Input/On_Account_Party_Outstanding_Summary_Report.xlsx` with a new export (preserving sheet names `Search Criteria` and `On Account Party Outstanding Su`).
 2. Open `Output/Party_Advance_Report.xlsx` in Microsoft Excel and click **Data → Refresh All**.

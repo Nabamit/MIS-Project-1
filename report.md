@@ -492,7 +492,111 @@ Click inside `A4` → **PivotTable Analyze → Insert Slicer** → check all 7 f
 
 ---
 
-## 6. Refreshing Next Month (One-Click Update)
+## 6. Stage 4: Adding Interactive Macro Buttons (`Page Up`, `Page Down`, `PDF`)
+
+All **4 detail sheets** (**`Customer Report`**, **`Vendor Report`**, **`Employee Report`**, **`Retail & Ecommerce`**) include **3 macro buttons** at the top right for easy scrolling and one-click PDF export. **`Grand Summary` does NOT get these buttons** because it fits completely on a single screen.
+
+> **Important Prerequisite:** Excel does not allow macros inside `.xlsx` files. Before adding buttons, click **File → Save As** and save your workbook as **Excel Macro-Enabled Workbook (`*.xlsm`)** (e.g., `Output/Party_Advance_Report.xlsm`).
+
+### Step 6.1: Turn On the Developer Tab & Add the 3 Macros
+1. If you don't see the **Developer** tab on Excel's top ribbon: go to **File → Options → Customize Ribbon** → check **`Developer`** on the right list → click **OK**.
+2. Click **Developer → Visual Basic** (a new window opens).
+3. In the top menu of that window, click **Insert → Module**.
+4. Copy and paste these 3 ready-made macros into the blank module window, then close the Visual Basic window:
+
+```vba
+Option Explicit
+
+Public Sub Macro_PageUp()
+    ActiveWindow.LargeScroll Up:=1
+End Sub
+
+Public Sub Macro_PageDown()
+    ActiveWindow.LargeScroll Down:=1
+End Sub
+
+Public Sub Macro_ConvertToPDF()
+    Dim ws As Worksheet
+    Dim defaultRng As Range
+    Dim lastRow As Long
+    Dim selRng As Range
+    Dim savePath As Variant
+    Dim defaultFileName As String
+
+    Set ws = ActiveSheet
+    lastRow = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
+    If lastRow < 3 Then lastRow = 3
+
+    If Selection.Cells.Count > 1 Then
+        Set defaultRng = Selection
+    Else
+        Set defaultRng = ws.Range("A1:H" & lastRow)
+    End If
+
+    On Error Resume Next
+    Set selRng = Application.InputBox( _
+        Prompt:="Select the range to convert to PDF (or click OK for the current report range):", _
+        Title:="Convert to PDF - Select Range", _
+        Default:=defaultRng.Address(External:=False), _
+        Type:=8)
+    On Error GoTo 0
+
+    If selRng Is Nothing Then Exit Sub
+
+    defaultFileName = ws.Name & "_" & Format(Now, "yyyy-mm-dd_hhmm") & ".pdf"
+    If ThisWorkbook.Path <> "" Then
+        defaultFileName = ThisWorkbook.Path & "\" & defaultFileName
+    End If
+
+    savePath = Application.GetSaveAsFilename( _
+        InitialFileName:=defaultFileName, _
+        FileFilter:="PDF Files (*.pdf), *.pdf", _
+        Title:="Save PDF File")
+
+    If VarType(savePath) = vbBoolean Then Exit Sub
+
+    With ws.PageSetup
+        .Orientation = xlLandscape
+        .Zoom = False
+        .FitToPagesWide = 1
+        .FitToPagesTall = 1
+    End With
+
+    selRng.ExportAsFixedFormat _
+        Type:=xlTypePDF, _
+        Filename:=CStr(savePath), _
+        Quality:=xlQualityStandard, _
+        IncludeDocProperties:=True, _
+        IgnorePrintAreas:=True, _
+        OpenAfterPublish:=True
+End Sub
+```
+
+### Step 6.2: Draw & Connect the 3 Buttons on Each of the 4 Detail Sheets
+Repeat these steps on **`Customer Report`**, **`Vendor Report`**, **`Employee Report`**, and **`Retail & Ecommerce`** *(do NOT add them to `Grand Summary`)*:
+
+1. Click **Insert → Illustrations → Shapes → Rectangle: Rounded Corners** and draw **3 buttons** side-by-side in **Rows 1–2** right next to the `(+ -)` slicer.
+2. Double-click each button and type its exact label:
+   - Button 1: **`Page Up`**
+   - Button 2: **`Page Down`**
+   - Button 3: **`PDF`**
+3. Right-click each button → **Assign Macro…**:
+   - Assign **`Macro_PageUp`** to **`Page Up`**.
+   - Assign **`Macro_PageDown`** to **`Page Down`**.
+   - Assign **`Macro_ConvertToPDF`** to **`PDF`**.
+4. Click cell **`A4`** → click **View → Freeze Panes → Freeze Panes** so Rows 1–3 (headers, `Outstanding Amount`, and the 3 buttons) stay pinned at the top while scrolling.
+
+### Step 6.3: How Each Button Works for the End User
+
+| Button Name | What Happens When Clicked |
+|---|---|
+| **`Page Up`** | Scrolls the sheet up by one page (`ActiveWindow.LargeScroll Up:=1`). |
+| **`Page Down`** | Scrolls the sheet down by one page (`ActiveWindow.LargeScroll Down:=1`). |
+| **`PDF`** | 1. Opens a **"Select Range"** popup (auto-filled with the active report table `A1:H...`, or drag your mouse over any custom range you want).<br>2. Click **OK**, then choose where to save/download the `.pdf` file in the **Save As** dialog.<br>3. Exports the selected range cleanly as a 1-page Landscape PDF and opens it automatically. |
+
+---
+
+## 7. Refreshing Next Month (One-Click Update)
 
 Whenever you receive a new `On_Account_Party_Outstanding_Summary_Report.xlsx` file:
 1. Replace the file in the `Input/` folder (keeping the same file name and sheet names).

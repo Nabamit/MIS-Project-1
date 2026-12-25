@@ -376,7 +376,108 @@ Click inside the PivotTable (`A4`) → **PivotTable Analyze → Insert Slicer** 
 
 ---
 
-## Part 6: Common Student Mistakes Checklist
+## Part 6: Adding Macro Navigation & PDF Export Buttons (`Page Up`, `Page Down`, `PDF`)
+
+Every detail sheet (**`Customer Report`**, **`Vendor Report`**, **`Employee Report`**, **`Retail & Ecommerce`**) gets **3 interactive macro buttons**—while **`Grand Summary`** does **not** get them because it is a compact 11-row executive overview that fits on one screen without scrolling.
+
+### Why These 3 Buttons Matter in MIS Workbooks
+1. **`Page Up` & `Page Down`:** Sheets like `Vendor Report` (`118` rows) and `Customer Report` (`82` rows) span multiple screens. Adding one-click `Page Up` and `Page Down` buttons—and freezing Rows 1–3 at cell `A4`—lets managers jump up and down smoothly without losing sight of the top KPI bar or column headers.
+2. **`PDF` (Select Range & Download):** Managers frequently ask for a filtered subset (e.g., just `SMJ_AMTA` vendors or rows `1–35`) as a PDF attachment. Clicking **`PDF`** lets the user select any range on screen and immediately save/download it as a formatted Landscape PDF.
+
+### Step 6.1: Save as Macro-Enabled Workbook (`.xlsm`)
+- Standard `.xlsx` files **strip out VBA macros** on save. Before adding macros, click **File → Save As** and change **Save as type** to **Excel Macro-Enabled Workbook (`*.xlsm`)** (e.g., `Output/Party_Advance_Report.xlsm`).
+
+### Step 6.2: Add the VBA Macros (`modNavigationAndPDF`)
+1. Enable the **Developer** tab if hidden (**File → Options → Customize Ribbon → check `Developer` → OK**).
+2. Click **Developer → Visual Basic** (or press **`Alt + F11`**).
+3. In the VBA Editor, click **Insert → Module** and paste:
+   ```vba
+   Option Explicit
+
+   Public Sub Macro_PageUp()
+       ActiveWindow.LargeScroll Up:=1
+   End Sub
+
+   Public Sub Macro_PageDown()
+       ActiveWindow.LargeScroll Down:=1
+   End Sub
+
+   Public Sub Macro_ConvertToPDF()
+       Dim ws As Worksheet
+       Dim defaultRng As Range
+       Dim lastRow As Long
+       Dim selRng As Range
+       Dim savePath As Variant
+       Dim defaultFileName As String
+
+       Set ws = ActiveSheet
+       lastRow = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
+       If lastRow < 3 Then lastRow = 3
+
+       If Selection.Cells.Count > 1 Then
+           Set defaultRng = Selection
+       Else
+           Set defaultRng = ws.Range("A1:H" & lastRow)
+       End If
+
+       On Error Resume Next
+       Set selRng = Application.InputBox( _
+           Prompt:="Select the range to convert to PDF (or click OK for the current report range):", _
+           Title:="Convert to PDF - Select Range", _
+           Default:=defaultRng.Address(External:=False), _
+           Type:=8)
+       On Error GoTo 0
+
+       If selRng Is Nothing Then Exit Sub
+
+       defaultFileName = ws.Name & "_" & Format(Now, "yyyy-mm-dd_hhmm") & ".pdf"
+       If ThisWorkbook.Path <> "" Then
+           defaultFileName = ThisWorkbook.Path & "\" & defaultFileName
+       End If
+
+       savePath = Application.GetSaveAsFilename( _
+           InitialFileName:=defaultFileName, _
+           FileFilter:="PDF Files (*.pdf), *.pdf", _
+           Title:="Save PDF File")
+
+       If VarType(savePath) = vbBoolean Then Exit Sub
+
+       With ws.PageSetup
+           .Orientation = xlLandscape
+           .Zoom = False
+           .FitToPagesWide = 1
+           .FitToPagesTall = 1
+       End With
+
+       selRng.ExportAsFixedFormat _
+           Type:=xlTypePDF, _
+           Filename:=CStr(savePath), _
+           Quality:=xlQualityStandard, _
+           IncludeDocProperties:=True, _
+           IgnorePrintAreas:=True, _
+           OpenAfterPublish:=True
+   End Sub
+   ```
+   - **Why `Type:=8` in `Application.InputBox`?** In Excel VBA, `Type:=8` turns an InputBox into a **live Range Picker**, allowing the user to click and drag across cells on the sheet before clicking OK.
+   - **Why `IgnorePrintAreas:=True`?** Ensures Excel exports *only* the range the user selected, ignoring any previous print area saved on the sheet.
+
+### Step 6.3: Create the 3 Buttons & Freeze Panes on All 4 Detail Sheets
+Repeat on **`Customer Report`**, **`Vendor Report`**, **`Employee Report`**, and **`Retail & Ecommerce`** *(skip `Grand Summary`)*:
+1. Click **Insert → Illustrations → Shapes → Rectangle: Rounded Corners** and draw 3 sleek buttons side-by-side in **Rows 1–2** to the right of the `(+ -)` slicer.
+2. Type the exact button labels:
+   - Button 1: **`Page Up`**
+   - Button 2: **`Page Down`**
+   - Button 3: **`PDF`**
+3. Assign macros (**Right-click each button → Assign Macro…**):
+   - **`Page Up`** → `Macro_PageUp`
+   - **`Page Down`** → `Macro_PageDown`
+   - **`PDF`** → `Macro_ConvertToPDF`
+4. Click cell **`A4`** → go to **View → Freeze Panes → Freeze Panes**.
+   - *Why freeze at `A4`?* When you click `Page Down`, Rows 4+ scroll smoothly while Rows 1–3 (`Outstanding Amount` totals, PivotTable headers, `Site`/`(+ -)` slicers, and your `Page Up`, `Page Down`, and `PDF` buttons) remain locked at the top of your screen!
+
+---
+
+## Part 7: Common Student Mistakes Checklist
 
 - **Mistake 1: Using `SUM` instead of `SUBTOTAL(9, ...)` or leaving PivotTable Grand Totals ON.**
   If Grand Totals are ON, `=SUBTOTAL(9, G4:G1000)` will still work ONLY if you exclude the Grand Total row—turning Grand Totals **OFF** makes `SUBTOTAL` 100% safe at any table length.
